@@ -153,6 +153,25 @@ details.set .body{padding:0 16px 16px;}
 .footer{margin-top:22px;font-size:12px;color:var(--muted);text-align:center;line-height:1.8;}
 .dblist{margin-top:6px;font-size:12px;color:var(--muted);line-height:1.9;}
 .dblist b{color:#38413c;}
+
+/* ===== 结果区滚动条 ===== */
+#results{max-height:72vh;overflow-y:auto;padding-right:8px;scroll-behavior:smooth;}
+#results::-webkit-scrollbar{width:8px;}
+#results::-webkit-scrollbar-track{background:#f0f3f1;border-radius:8px;}
+#results::-webkit-scrollbar-thumb{background:#c3d0c8;border-radius:8px;}
+#results::-webkit-scrollbar-thumb:hover{background:var(--primary);}
+#results::-webkit-scrollbar-corner{background:transparent;}
+/* ===== 思考中动画 ===== */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.thinking{padding:30px 12px;text-align:center;color:var(--muted);font-size:14px;
+  border:1px dashed var(--line);border-radius:10px;animation:fadeIn .4s ease;}
+.thinking .sp{display:inline-block;width:16px;height:16px;border:2px solid rgba(31,138,91,.18);
+  border-top-color:var(--primary);border-radius:50%;vertical-align:-3px;margin-right:9px;
+  animation:sp .8s linear infinite;}
+.thinkSteps{margin-top:12px;font-size:12px;color:#9aa5a0;letter-spacing:.5px;}
+.thinking b{color:var(--primary-dark);}
+.sec{animation:fadeIn .35s ease;}
+
 </style>
 </head>
 <body>
@@ -954,7 +973,19 @@ $("clearBtn").addEventListener("click", function(){
 $("runBtn").addEventListener("click", function(){
   var inp = readInput();
   if(!inp.name){ $("results").innerHTML = '<div class="empty">请先填写产品名称</div>'; return; }
-  renderLocal(buildPlan(inp), inp);
+  var box = $("results");
+  var btn = $("runBtn"); var old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>思考中…';
+  box.innerHTML = '<div class="thinking"><span class="sp"></span>AI 正在结合知识库分析「' + esc(inp.name) + '」的定位与卖点…'
+    + '<div class="thinkSteps">匹配单品数据 → 提炼核心卖点 → 校验合规话术 → 组装定位方案</div></div>';
+  var delay = 1100 + Math.floor(Math.random() * 900);
+  setTimeout(function(){
+    renderLocal(buildPlan(inp), inp);
+    btn.disabled = false;
+    btn.innerHTML = old;
+    box.scrollTop = 0;
+  }, delay);
 });
 
 // ============================================================
