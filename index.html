@@ -172,6 +172,20 @@ details.set .body{padding:0 16px 16px;}
 .thinking b{color:var(--primary-dark);}
 .sec{animation:fadeIn .35s ease;}
 
+
+/* ===== 结果导出工具条 ===== */
+.expbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;
+  background:#f4f8f5;border:1px solid var(--line);border-radius:10px;}
+.expbar .exptitle{font-size:12px;font-weight:600;color:var(--primary-dark);margin-right:2px;}
+.expbar .exb{font-size:12px;padding:6px 11px;border-radius:8px;border:1px solid var(--line);
+  background:#fff;color:var(--text);cursor:pointer;transition:.15s;font-family:inherit;}
+.expbar .exb:hover{border-color:var(--primary);color:var(--primary);background:#f0f8f3;}
+.expbar .exb.on{background:var(--primary);color:#fff;border-color:var(--primary);}
+.expbar .exptip{font-size:11px;color:var(--muted);margin-left:auto;}
+#results[contenteditable="true"]{outline:2px solid rgba(31,138,91,.35);outline-offset:3px;
+  border-radius:8px;background:#fffdf8;}
+#results[contenteditable="true"] .sec{animation:none;}
+
 </style>
 </head>
 <body>
@@ -294,6 +308,14 @@ details.set .body{padding:0 16px 16px;}
 
     <div class="card">
       <h2><span class="dot"></span>定位方案 <span id="srcBadge" class="pill blue" style="display:none;font-size:11px;"></span></h2>
+      <div class="expbar" id="expBar" style="display:none;">
+        <span class="exptitle">结果操作</span>
+        <button type="button" class="exb" id="copyBtn">复制全部</button>
+        <button type="button" class="exb" id="txtBtn">导出 .txt</button>
+        <button type="button" class="exb" id="mdBtn">导出 .md</button>
+        <button type="button" class="exb" id="editBtn">切换可编辑</button>
+        <span class="exptip" id="expTip"></span>
+      </div>
       <div id="results"><div class="empty">填写左侧信息后，点击「生成定位方案」</div></div>
     </div>
 
@@ -1109,5 +1131,64 @@ $("aiBtn").addEventListener("click", aiRun);
 })();
 })();
 </script>
+
+<script>
+(function(){
+  var d = document;
+  function $(id){ return d.getElementById(id); }
+  var bar = $("expBar"), box = $("results"), tipEl = $("expTip"), editBtn = $("editBtn");
+  if(!bar || !box) return;
+  function sync(){
+    var has = !!box.querySelector(".sec");
+    bar.style.display = has ? "flex" : "none";
+    if(!has && editBtn){ box.removeAttribute("contenteditable"); editBtn.classList.remove("on"); editBtn.textContent = "切换可编辑"; }
+  }
+  if(window.MutationObserver){ new MutationObserver(function(){ sync(); }).observe(box, {childList:true, subtree:true}); }
+  sync();
+  function showTip(s){ if(!tipEl) return; tipEl.textContent = s; clearTimeout(showTip._t); showTip._t = setTimeout(function(){ tipEl.textContent = ""; }, 2200); }
+  function getText(){ return (box.innerText || box.textContent || "").replace(/\n{3,}/g, "\n\n").trim(); }
+  function fallbackCopy(t){
+    var ta = d.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+    d.body.appendChild(ta); ta.select();
+    try{ d.execCommand("copy"); showTip("已复制全部内容"); }catch(e){ showTip("复制失败，请手动选择文字"); }
+    d.body.removeChild(ta);
+  }
+  function dl(name, content, type){
+    try{
+      var blob = new Blob(["\ufeff" + content], {type:type});
+      var url = URL.createObjectURL(blob);
+      var a = d.createElement("a"); a.href = url; a.download = name; d.body.appendChild(a); a.click();
+      setTimeout(function(){ d.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
+      showTip("已导出 " + name);
+    }catch(e){ showTip("导出失败：" + e.message); }
+  }
+  function fname(ext){
+    var nm = ($("name") && $("name").value.trim()) || "定位方案";
+    nm = nm.replace(/[\\\/:*?"<>|]/g, "_").slice(0, 30);
+    return "农产品卖点定位-" + nm + "." + ext;
+  }
+  $("copyBtn").addEventListener("click", function(){
+    var t = getText(); if(!t){ showTip("暂无结果"); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){ showTip("已复制全部内容"); }, function(){ fallbackCopy(t); });
+    } else { fallbackCopy(t); }
+  });
+  $("txtBtn").addEventListener("click", function(){
+    var t = getText(); if(!t){ showTip("暂无结果"); return; }
+    var head = ($("name") && $("name").value.trim() || "产品") + " 卖点定位方案\n生成时间：" + new Date().toLocaleString() + "\n\n";
+    dl(fname("txt"), head + t + "\n\n说明：本方案由内置策略引擎生成，价格为区间示意，实际以店铺为准。", "text/plain;charset=utf-8");
+  });
+  $("mdBtn").addEventListener("click", function(){
+    var t = getText(); if(!t){ showTip("暂无结果"); return; }
+    dl(fname("md"), "# 农产品卖点定位方案\n\n" + t + "\n\n---\n由「农产品卖点定位助手」生成，数据为模拟演示，仅作定位参考。\n", "text/markdown;charset=utf-8");
+  });
+  $("editBtn").addEventListener("click", function(){
+    var on = box.getAttribute("contenteditable") === "true";
+    if(on){ box.removeAttribute("contenteditable"); editBtn.classList.remove("on"); editBtn.textContent = "切换可编辑"; showTip("已锁定，回到只读"); }
+    else { box.setAttribute("contenteditable", "true"); editBtn.classList.add("on"); editBtn.textContent = "编辑中 · 点击锁定"; showTip("可直接修改结果文字"); }
+  });
+})();
+</script>
+
 </body>
 </html>
